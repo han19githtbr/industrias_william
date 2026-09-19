@@ -1,0 +1,715 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+/* ==========================================================================
+   1. TOKENS — Design System "Vision Studio" (ver STYLE.md)
+   ========================================================================== */
+:root {
+  --accent-color: #6366f1;
+  --accent-color-hover: #4f46e5;
+  --accent-color-dark: #4338ca;
+  --accent-soft: rgba(99, 102, 241, 0.12);
+  --accent-soft-hover: rgba(99, 102, 241, 0.2);
+  --accent-border: rgba(99, 102, 241, 0.3);
+  --accent-glow: 0 0 24px rgba(99, 102, 241, 0.35);
+
+  --gradient-accent: linear-gradient(135deg, #6366f1 0%, #3b82f6 50%, #06b6d4 100%);
+  --gradient-card: linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, rgba(255, 255, 255, .01) 100%);
+  --gradient-button: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  --gradient-button-hover: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%);
+
+  --status-success: #10b981; --status-success-soft: rgba(16, 185, 129, .12); --status-success-border: rgba(16, 185, 129, .3);
+  --status-warning: #f59e0b; --status-warning-soft: rgba(245, 158, 11, .12); --status-warning-border: rgba(245, 158, 11, .3);
+  --status-danger: #f43f5e; --status-danger-soft: rgba(244, 63, 94, .12); --status-danger-border: rgba(244, 63, 94, .3);
+  --status-info: #0ea5e9; --status-info-soft: rgba(14, 165, 233, .12); --status-info-border: rgba(14, 165, 233, .3);
+
+  --bg-page: #080b11;
+  --bg-page-secondary: #0d121c;
+  --bg-panel: rgba(18, 24, 38, 0.75);
+  --bg-panel-solid: #0f1624;
+  --bg-card: rgba(24, 32, 50, 0.6);
+  --bg-card-hover: rgba(30, 41, 64, 0.75);
+  --bg-card-active: rgba(36, 48, 74, 0.85);
+  --bg-input: rgba(15, 22, 35, 0.8);
+  --bg-input-focus: rgba(18, 27, 44, 0.95);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8292aa;
+  --text-subtle: #57657d;
+  --heading-color: #ffffff;
+
+  --border-subtle: rgba(255, 255, 255, .06);
+  --border-color: rgba(255, 255, 255, .1);
+  --border-hover: rgba(255, 255, 255, .2);
+  --border-focus: var(--accent-color);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, .25);
+  --shadow: 0 10px 28px -4px rgba(0, 0, 0, .4);
+  --shadow-lg: 0 20px 48px -8px rgba(0, 0, 0, .55);
+  --shadow-glow: 0 0 20px rgba(99, 102, 241, .25);
+  --glow-accent: 0 0 0 3px var(--accent-soft);
+
+  --radius-xs: 6px; --radius-sm: 10px; --radius-md: 14px;
+  --radius: 16px; --radius-lg: 22px; --radius-xl: 28px;
+  --radius-full: 9999px;
+
+  --transition-fast: 140ms cubic-bezier(.4, 0, .2, 1);
+  --transition: 220ms cubic-bezier(.4, 0, .2, 1);
+  --transition-slow: 350ms cubic-bezier(.4, 0, .2, 1);
+
+  --backdrop-blur: blur(16px);
+
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   2. RESET / BASE
+   ========================================================================== */
+* { box-sizing: border-box; }
+html { font-size: 15px; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.15), transparent),
+    radial-gradient(circle at 100% 0%, rgba(6, 182, 212, 0.08), transparent 40%),
+    radial-gradient(circle at 0% 100%, rgba(99, 102, 241, 0.06), transparent 40%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--heading-color);
+  margin: 0;
+}
+
+p { margin: 0; color: var(--text-secondary); line-height: 1.6; }
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; }
+code, .mono { font-family: 'JetBrains Mono', monospace; }
+
+::selection { background: var(--accent-soft); color: var(--text-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ==========================================================================
+   3. LAYOUT
+   ========================================================================== */
+.container {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 24px 28px 64px;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: var(--backdrop-blur);
+  background: rgba(8, 11, 17, 0.72);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.site-header-inner {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--gradient-accent);
+  box-shadow: var(--shadow-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.brand-text .brand-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.brand-text .brand-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .68rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+}
+
+.nav-btn {
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: .82rem;
+  font-weight: 600;
+  padding: 8px 16px;
+  background: transparent;
+  transition: color var(--transition-fast), background var(--transition-fast);
+  white-space: nowrap;
+}
+
+.nav-btn:hover { color: var(--text-primary); background: var(--bg-card-hover); }
+
+.nav-btn.active {
+  color: #fff;
+  background: var(--gradient-button);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.sticky-col { position: sticky; top: 92px; }
+
+@media (max-width: 980px) {
+  .two-col { grid-template-columns: 1fr; }
+  .sticky-col { position: static; }
+  .site-header-inner { flex-wrap: wrap; }
+  .main-nav { order: 3; width: 100%; overflow-x: auto; }
+}
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(240px, 1fr)); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(200px, 1fr)); gap: 16px; }
+.grid-sensors { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+
+@media (max-width: 720px) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   4. TYPOGRAPHY HELPERS
+   ========================================================================== */
+.eyebrow {
+  font: 700 .72rem 'JetBrains Mono', monospace;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eyebrow.accent { color: var(--accent-color); }
+
+.gradient-text {
+  color: transparent;
+  background: var(--gradient-accent);
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.text-muted { color: var(--text-muted); }
+.text-subtle { color: var(--text-subtle); }
+
+/* ==========================================================================
+   5. CARDS / PAINÉIS
+   ========================================================================== */
+.card-base {
+  background: var(--bg-panel);
+  backdrop-filter: var(--backdrop-blur);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  animation: rise-in 420ms ease both;
+}
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  animation: rise-in 420ms ease both;
+  transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.card-header-left { display: flex; align-items: center; gap: 12px; }
+
+.card-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.card-title { font-family: 'Space Grotesk', sans-serif; font-size: 1.1rem; font-weight: 700; }
+.card-body { padding: 20px; }
+
+/* ==========================================================================
+   6. BOTÕES
+   ========================================================================== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 18px;
+  border-radius: var(--radius-sm);
+  font-size: .88rem; font-weight: 700;
+  border: 1px solid transparent;
+  transition: transform var(--transition-fast), background var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast), color var(--transition-fast);
+}
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.btn-primary { background: var(--gradient-button); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--gradient-button-hover); box-shadow: var(--shadow-glow); }
+
+.btn-secondary { background: var(--bg-card); color: var(--text-primary); border-color: var(--border-color); }
+.btn-secondary:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); background: var(--accent-soft); }
+
+.btn-ghost { background: transparent; color: var(--text-muted); }
+.btn-ghost:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-card-hover); }
+
+.btn-sm { padding: 8px 12px; font-size: .78rem; }
+.btn-lg { padding: 15px 26px; font-size: .95rem; box-shadow: 0 8px 22px rgba(79, 70, 229, .26); }
+.btn-lg:hover:not(:disabled) { transform: translateY(-2px); }
+
+.btn-danger { background: var(--status-danger-soft); color: var(--status-danger); border-color: var(--status-danger-border); }
+.btn-danger:hover:not(:disabled) { background: var(--status-danger); color: #fff; }
+
+/* ==========================================================================
+   7. BADGES / PÍLULAS
+   ========================================================================== */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  font-size: .72rem; font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: .02em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.badge-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+.badge-success { background: var(--status-success-soft); border-color: var(--status-success-border); color: var(--status-success); }
+.badge-success .badge-dot { background: var(--status-success); box-shadow: 0 0 8px var(--status-success); }
+
+.badge-warning { background: var(--status-warning-soft); border-color: var(--status-warning-border); color: var(--status-warning); }
+.badge-warning .badge-dot { background: var(--status-warning); box-shadow: 0 0 8px var(--status-warning); }
+
+.badge-danger { background: var(--status-danger-soft); border-color: var(--status-danger-border); color: var(--status-danger); }
+.badge-danger .badge-dot { background: var(--status-danger); box-shadow: 0 0 8px var(--status-danger); animation: pulse-glow 1.6s infinite; }
+
+.badge-info { background: var(--status-info-soft); border-color: var(--status-info-border); color: var(--status-info); }
+.badge-info .badge-dot { background: var(--status-info); box-shadow: 0 0 8px var(--status-info); }
+
+.badge-neutral { background: var(--bg-input); color: var(--text-muted); border-color: var(--border-color); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  font-size: .8rem; font-weight: 600;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+.pill:hover { border-color: var(--accent-color); color: var(--accent-color); background: var(--accent-soft); }
+.pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+  box-shadow: 0 0 0 1px var(--accent-color);
+}
+
+/* ==========================================================================
+   8. NÍVEIS DE RISCO (mapeamento semântico)
+   ========================================================================== */
+.risk-baixo { color: var(--status-info); }
+.risk-moderado { color: var(--status-warning); }
+.risk-alto { color: #fb923c; }
+.risk-critico { color: var(--status-danger); }
+
+.risk-fill-baixo { background: var(--status-info); }
+.risk-fill-moderado { background: var(--status-warning); }
+.risk-fill-alto { background: #fb923c; }
+.risk-fill-critico { background: var(--status-danger); }
+
+/* ==========================================================================
+   9. HERO
+   ========================================================================== */
+.hero {
+  position: relative;
+  padding: 96px 28px 64px;
+  overflow: hidden;
+}
+
+.hero-inner {
+  max-width: 1480px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(320px, 560px) 1fr;
+  gap: clamp(32px, 6vw, 90px);
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 900px) {
+  .hero-inner { grid-template-columns: 1fr; }
+}
+
+.hero h1 {
+  font-size: clamp(2.4rem, 4.6vw, 3.9rem);
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  margin: 18px 0 20px;
+}
+
+.hero-signal {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .78rem;
+  color: var(--text-muted);
+  margin-top: 26px;
+}
+
+.signal-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--status-success);
+  box-shadow: 0 0 10px var(--status-success);
+  animation: pulse-glow 2s infinite ease-in-out;
+}
+
+.hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+
+.hero-orbit { position: absolute; border: 1px solid rgba(99, 102, 241, .18); border-radius: 50%; pointer-events: none; }
+.hero-orbit-one { width: 560px; height: 560px; top: -320px; right: -160px; }
+.hero-orbit-two { width: 400px; height: 400px; bottom: -260px; left: -140px; border-color: rgba(6, 182, 212, .15); }
+
+.hero-grid::before {
+  content: '';
+  position: absolute; inset: 0; opacity: .22;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .04) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+  pointer-events: none;
+}
+
+.stat-row { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 8px; }
+.stat-item .stat-value {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.8rem; font-weight: 700; color: var(--text-primary);
+}
+.stat-item .stat-label { font-size: .78rem; color: var(--text-muted); }
+
+/* ==========================================================================
+   10. SEÇÃO GENÉRICA
+   ========================================================================== */
+.section { padding: 56px 0; border-top: 1px solid var(--border-subtle); }
+.section:first-child { border-top: none; }
+.section-head { max-width: 720px; margin-bottom: 32px; }
+.section-head h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin-top: 10px; }
+.section-head p { margin-top: 12px; font-size: 1rem; }
+
+/* ==========================================================================
+   11. DIAGRAMA DE ARQUITETURA
+   ========================================================================== */
+.arch-diagram { width: 100%; height: auto; display: block; }
+.arch-node-box {
+  fill: var(--bg-card-hover);
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+.arch-node-label { font-family: 'Plus Jakarta Sans', sans-serif; fill: var(--text-primary); font-size: 13px; font-weight: 600; }
+.arch-node-sub { font-family: 'JetBrains Mono', monospace; fill: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+.arch-path { fill: none; stroke: var(--border-color); stroke-width: 1.5; }
+.arch-dot { fill: var(--accent-color); filter: drop-shadow(0 0 4px rgba(99,102,241,.9)); }
+
+/* ==========================================================================
+   12. MAPA ESQUEMÁTICO DE TERRENO
+   ========================================================================== */
+.terrain-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background: linear-gradient(160deg, #0b1220 0%, #0e1a24 55%, #0a1420 100%);
+}
+
+.terrain-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.sensor-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+.sensor-pin:hover { transform: translate(-50%, -104%); z-index: 5; }
+
+.sensor-pin-dot {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.85);
+  box-shadow: 0 0 0 4px rgba(0,0,0,.25);
+}
+.sensor-pin.critico .sensor-pin-dot { animation: pulse-glow-danger 1.2s infinite; }
+.sensor-pin-stem { width: 2px; height: 14px; background: rgba(255,255,255,.35); }
+
+.sensor-pin-label {
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-panel-solid);
+  border: 1px solid var(--border-color);
+  font-size: .7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: all var(--transition-fast);
+  pointer-events: none;
+}
+.sensor-pin:hover .sensor-pin-label { opacity: 1; transform: translateY(0); }
+
+/* ==========================================================================
+   13. SENSOR CARD
+   ========================================================================== */
+.sensor-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: rise-in 400ms ease both;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.sensor-card.critico { border-color: var(--status-danger-border); }
+.sensor-card.offline { opacity: .55; }
+
+.sensor-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.sensor-card-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1rem; }
+.sensor-card-desc { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+
+.metric-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.metric {
+  background: var(--bg-input);
+  border-radius: var(--radius-xs);
+  padding: 8px 10px;
+}
+.metric-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .62rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--text-muted);
+  display: flex; align-items: center; gap: 4px;
+}
+.metric-value { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1rem; margin-top: 2px; }
+
+.meter-track { height: 6px; border-radius: var(--radius-full); background: var(--bg-input); overflow: hidden; margin-top: 6px; }
+.meter-fill { height: 100%; border-radius: var(--radius-full); transition: width 900ms cubic-bezier(.4,0,.2,1); }
+
+.risk-strip { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+.risk-score-big { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.6rem; }
+
+.sparkline-wrap { width: 100%; height: 46px; }
+
+/* ==========================================================================
+   14. GAUGE DE RISCO GLOBAL
+   ========================================================================== */
+.gauge-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+.gauge-center { position: absolute; text-align: center; }
+.gauge-value { font-family: 'Space Grotesk', sans-serif; font-size: 2.1rem; font-weight: 700; }
+.gauge-caption { font-size: .72rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .05em; }
+
+/* ==========================================================================
+   15. FEED DE ALERTAS
+   ========================================================================== */
+.alert-feed { display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto; padding-right: 4px; }
+.alert-feed::-webkit-scrollbar { width: 6px; }
+.alert-feed::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: var(--radius-full); }
+
+.alert-item {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  animation: result-in 380ms ease both;
+}
+.alert-item.critico { background: var(--status-danger-soft); border-color: var(--status-danger-border); }
+.alert-item.alto { background: var(--status-warning-soft); border-color: var(--status-warning-border); }
+.alert-item.evento-confirmado { background: var(--status-danger-soft); border-color: var(--status-danger); box-shadow: 0 0 0 1px var(--status-danger); }
+.alert-item.normalizacao { background: var(--status-success-soft); border-color: var(--status-success-border); }
+
+.alert-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.alert-item-zone { font-weight: 700; font-size: .88rem; }
+.alert-item-time { font-family: 'JetBrains Mono', monospace; font-size: .68rem; color: var(--text-muted); }
+.alert-item-msg { font-size: .82rem; color: var(--text-secondary); line-height: 1.5; }
+.alert-item-channels { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.channel-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: .66rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;
+  padding: 3px 8px; border-radius: var(--radius-full);
+  background: var(--bg-input); color: var(--text-muted);
+}
+
+.empty-feed { text-align: center; padding: 40px 16px; color: var(--text-muted); font-size: .85rem; }
+
+/* ==========================================================================
+   16. BANNER GLOBAL DE ALERTA
+   ========================================================================== */
+.global-banner {
+  background: var(--status-danger-soft);
+  border-bottom: 1px solid var(--status-danger-border);
+  color: var(--status-danger);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: .84rem;
+  font-weight: 700;
+  animation: banner-in 320ms ease both;
+}
+
+/* ==========================================================================
+   17. CONTROLES DE CENÁRIO
+   ========================================================================== */
+.scenario-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.scenario-option {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  text-align: left;
+  transition: all var(--transition-fast);
+  width: 100%;
+}
+.scenario-option:hover { border-color: var(--border-hover); background: var(--bg-card-hover); }
+.scenario-option.active { box-shadow: 0 0 0 1px var(--accent-color); background: var(--accent-soft); }
+.scenario-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+.scenario-option-title { font-weight: 700; font-size: .9rem; }
+.scenario-option-desc { font-size: .76rem; color: var(--text-muted); margin-top: 2px; }
+
+/* ==========================================================================
+   18. TABELA / TIMELINE (Roadmap)
+   ========================================================================== */
+.timeline { display: flex; flex-direction: column; gap: 0; }
+.timeline-item { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--border-subtle); }
+.timeline-item:last-child { border-bottom: none; }
+.timeline-index {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent-color);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: .85rem;
+  flex-shrink: 0;
+}
+.timeline-title { font-weight: 700; font-size: .95rem; }
+.timeline-desc { font-size: .82rem; color: var(--text-muted); margin-top: 2px; }
+
+/* ==========================================================================
+   19. SPINNER / EMPTY STATE
+   ========================================================================== */
+.spinner {
+  width: 34px; height: 34px;
+  border: 3px solid var(--border-subtle);
+  border-top: 3px solid var(--accent-color);
+  border-right: 3px solid var(--accent-color);
+  border-radius: 50%;
+  animation: spin .8s cubic-bezier(.5,.1,.4,.9) infinite;
+}
+.loading-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 60vh; color: var(--text-muted); font-size: .85rem; }
+
+.error-banner {
+  background: var(--status-danger-soft);
+  border: 1px solid var(--status-danger-border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  color: var(--text-primary);
+}
+.error-banner strong { color: var(--status-danger); }
+
+/* ==========================================================================
+   20. FOOTER
+   ========================================================================== */
+.site-footer { border-top: 1px solid var(--border-subtle); padding: 32px 28px 48px; }
+.site-footer-inner { max-width: 1480px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+
+/* ==========================================================================
+   21. ANIMAÇÕES
+   ========================================================================== */
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes result-in { from { opacity: 0; transform: scale(.98) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 12px rgba(99,102,241,.2); } 50% { box-shadow: 0 0 24px rgba(99,102,241,.45); } }
+@keyframes pulse-glow-danger { 0%, 100% { box-shadow: 0 0 0 0 rgba(244,63,94,.55); } 50% { box-shadow: 0 0 0 8px rgba(244,63,94,0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes banner-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes flow-dot { to { offset-distance: 100%; } }
