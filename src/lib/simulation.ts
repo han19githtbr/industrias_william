@@ -8,6 +8,7 @@ import {
   AlertDoc,
   AlertChannel,
 } from "./types";
+import { safetyFactor, caineThreshold, failureProbability, forecastFailure, DT_H } from "./science";
 
 const HISTORY_LIMIT = 40;
 const TICKS_TO_CONFIRM_EVENT = 5; // nº de ticks seguidos em "crítico" até confirmar deslizamento
@@ -28,12 +29,10 @@ export function riskLevelOf(score: number): RiskLevel {
   return "critico";
 }
 
-function computeRisk(soilMoisture: number, rainfallAccum: number, tilt: number, vibration: number) {
-  const moistureScore = soilMoisture;
-  const rainScore = clamp((rainfallAccum / 120) * 100);
-  const tiltScore = clamp((tilt / 7) * 100);
-  const vibScore = clamp((vibration / 6) * 100);
-  const score = moistureScore * 0.35 + rainScore * 0.3 + tiltScore * 0.25 + vibScore * 0.1;
+function computeRisk(fs: number, thresholdRatio: number, tiltRate: number) {
+  // Ensemble: probabilidade de ruptura (FS) + excedência do limiar de chuva + aceleração do movimento.
+  const score =
+    100 * (0.7 * failureProbability(fs) + 0.2 * clamp(thresholdRatio / 1.5, 0, 1) + 0.1 * clamp(tiltRate / 3, 0, 1));
   return Math.round(clamp(score));
 }
 
@@ -41,16 +40,22 @@ export function createInitialSimulation(): SimulationDoc {
   const now = new Date().toISOString();
   const sensors: SensorState[] = ZONES.map((zone) => {
     const soilMoisture = rand(10, 22);
-    const rainfallAccum = rand(0, 8);
-    const tilt = rand(0.1, 0.6);
-    const vibration = rand(0, 0.6);
-    const riskScore = computeRisk(soilMoisture, rainfallAccum, tilt, vibration);
+    const { fs, u } = safetyFactor(zone, soilMoisture / 100);
+    const tiltRate = rand(0.02, 0.08);
+    const riskScore = computeRisk(fs, 0, tiltRate);
     const reading: SensorReading = {
       timestamp: now,
       soilMoisture,
-      rainfallAccum,
-      tilt,
-      vibration,
+      rainfallAccum: rand(0, 8),
+      tilt: rand(0.1, 0.6),
+      vibration: rand(0, 0.6),
+      fs,
+      porePressure: u,
+      intensity: 0,
+      rainDurH: 0,
+      thresholdRatio: 0,
+      tiltRate,
+      ttfMin: null,
       riskScore,
       riskLevel: riskLevelOf(riskScore),
     };
@@ -109,22 +114,44 @@ function stepSensor(
   const prev = sensor.latest;
   const slope = sensor.slope;
 
-  const rainInput = rand(scenario.rainfallPerTick[0], scenario.rainfallPerTick[1]) * (0.7 + slope * 0.6);
+  const rawRain = rand(scenario.rainfallPerTick[0], scenario.rainfallPerTick[1]);
+  const intensity = rawRain / DT_H; // mm/h (1 ciclo = 5 min simulados)
+  const rainInput = rawRain * (0.7 + slope * 0.6);
   const rainfallAccum = Math.max(0, prev.rainfallAccum * 0.95 + rainInput);
 
   const moistureTarget = clamp(rainfallAccum * (1.0 + slope * 0.5));
   const soilMoisture = clamp(prev.soilMoisture + (moistureTarget - prev.soilMoisture) * 0.22 + rand(-1, 1));
 
-  const tiltTarget = slope * (soilMoisture / 100) * 7;
-  const tilt = Math.max(0, prev.tilt + (tiltTarget - prev.tilt) * 0.12 + rand(-0.04, 0.04));
+  // Limiar intensidade-duração (Caine, 1980)
+  const rainDurH = intensity >= 1 ? prev.rainDurH + DT_H : prev.rainDurH * 0.8;
+  const thresholdRatio = intensity >= 1 ? intensity / caineThreshold(rainDurH) : 0;
 
-  const riskPressure = computeRisk(soilMoisture, rainfallAccum, prev.tilt, prev.vibration);
+  // Talude infinito: FS e poropressão a partir da saturação do solo
+  const { fs, u: porePressure } = safetyFactor(sensor, soilMoisture / 100);
+
+  // Fluência: abaixo de FS ~1,15 o movimento acelera (Voight: dv/dt = A·v², logo 1/v cai linearmente)
+  let tiltRate: number;
+  if (fs < 1.15) {
+    const v = Math.max(prev.tiltRate, 0.1);
+    tiltRate = Math.min(30, v + 5 * v * v * DT_H);
+  } else {
+    tiltRate = prev.tiltRate * 0.6 + rand(0.01, 0.06) + 0.12 * clamp(1.6 - fs, 0, 1);
+  }
+  const tilt = Math.max(0, prev.tilt * 0.98 + tiltRate * DT_H);
+
   const vibrationBase = rand(0, 1.1);
-  const vibrationSpike = riskPressure > 70 ? rand(0, 3.2) : riskPressure > 50 ? rand(0, 1) : 0;
+  const vibrationSpike = prev.riskScore > 70 ? rand(0, 3.2) : prev.riskScore > 50 ? rand(0, 1) : 0;
   const vibration = Math.max(0, vibrationBase + vibrationSpike * 0.6 + prev.vibration * 0.15);
 
-  const riskScore = computeRisk(soilMoisture, rainfallAccum, tilt, vibration);
+  const riskScore = computeRisk(fs, thresholdRatio, tiltRate);
   const riskLevel = riskLevelOf(riskScore);
+
+  const ttfMin = forecastFailure(
+    [...sensor.history.slice(-7), { tiltRate } as SensorReading].map((r, i, arr) => ({
+      t: (i - (arr.length - 1)) * DT_H,
+      v: r.tiltRate,
+    }))
+  );
 
   const reading: SensorReading = {
     timestamp: nowIso,
@@ -132,6 +159,13 @@ function stepSensor(
     rainfallAccum,
     tilt,
     vibration,
+    fs,
+    porePressure,
+    intensity,
+    rainDurH,
+    thresholdRatio,
+    tiltRate,
+    ttfMin,
     riskScore,
     riskLevel,
   };
@@ -186,7 +220,7 @@ function stepSensor(
       kind: "alerta",
       message:
         riskLevel === "critico"
-          ? `Risco CRÍTICO de deslizamento em ${sensor.name}. Recomenda-se evacuação preventiva imediata.`
+          ? `Risco CRÍTICO de deslizamento em ${sensor.name}. Recomenda-se evacuação preventiva imediata.${ttfMin ? ` Ruptura estimada em ~${ttfMin} min.` : ""}`
           : `Risco ALTO de deslizamento em ${sensor.name}. Monitoramento intensificado.`,
       channels: channelsFor(riskLevel),
       recipients: Math.round(sensor.households * rand(0.6, 0.95)),

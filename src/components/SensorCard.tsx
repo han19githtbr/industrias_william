@@ -56,6 +56,21 @@ export default function SensorCard({ sensor }: { sensor: SensorState }) {
         </div>
       </div>
 
+      <div className="phys-strip">
+        <div><span>fator de segurança</span><b className={r.fs < 1 ? "fs-fail" : r.fs < 1.3 ? "fs-warn" : "fs-ok"}>{r.fs.toFixed(2)}</b></div>
+        <div><span>poropressão</span><b>{r.porePressure.toFixed(1)} kPa</b></div>
+        <div><span>chuva ÷ limiar</span><b className={r.thresholdRatio > 1 ? "fs-fail" : ""}>{r.thresholdRatio.toFixed(2)}×</b></div>
+        <div><span>taxa de inclinação</span><b>{r.tiltRate.toFixed(2)}°/h</b></div>
+      </div>
+      <div className="phys-params">
+        β {sensor.slopeDeg}° · z {sensor.depth.toFixed(1)} m · c′ {sensor.cohesion} kPa · φ′ {sensor.friction}°
+      </div>
+      {r.ttfMin != null && (
+        <div className="badge badge-danger" style={{ justifyContent: "center" }}>
+          <span className="badge-dot" /> ruptura estimada em ~{r.ttfMin} min (velocidade inversa)
+        </div>
+      )}
+
       <SensorSparkline history={sensor.history} level={level} />
 
       <div className="risk-strip">

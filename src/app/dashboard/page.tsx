@@ -10,6 +10,7 @@ import TerrainMap from "@/components/TerrainMap";
 import SensorCard from "@/components/SensorCard";
 import ScenarioControls from "@/components/ScenarioControls";
 import AlertFeed from "@/components/AlertFeed";
+import ThresholdChart from "@/components/ThresholdChart";
 import ArchitectureDiagram from "@/components/ArchitectureDiagram";
 import { riskLevelOf } from "@/lib/simulation";
 
@@ -20,6 +21,12 @@ export default function DashboardPage() {
     if (!state) return 0;
     const total = state.sensors.reduce((acc, s) => acc + s.latest.riskScore, 0);
     return total / state.sensors.length;
+  }, [state]);
+
+  const minFs = useMemo(() => {
+    if (!state) return { fs: 0, name: "" };
+    const s = state.sensors.reduce((a, b) => (b.latest.fs < a.latest.fs ? b : a));
+    return { fs: s.latest.fs, name: s.name };
   }, [state]);
 
   const householdsAtRisk = useMemo(() => {
@@ -89,10 +96,12 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="card">
-            <div className="metric-label"><Gauge size={12} /> ciclos de simulação</div>
-            <div className="card-title" style={{ marginTop: 6 }}>{state!.simulation.tickCount.toLocaleString("pt-BR")}</div>
+            <div className="metric-label"><Gauge size={12} /> menor fator de segurança (FS)</div>
+            <div className="card-title" style={{ marginTop: 6, color: minFs.fs < 1 ? "var(--status-danger)" : minFs.fs < 1.3 ? "var(--status-warning)" : undefined }}>
+              {minFs.fs.toFixed(2)} <span className="text-muted" style={{ fontSize: ".8rem", fontWeight: 500 }}>{minFs.name}</span>
+            </div>
             <div className="text-muted" style={{ fontSize: ".78rem", marginTop: 4 }}>
-              1 ciclo ≈ 3s de leitura real dos sensores
+              FS &lt; 1 = ruptura · ciclo {state!.simulation.tickCount.toLocaleString("pt-BR")} (3 s reais = 5 min simulados)
             </div>
           </div>
         </div>
@@ -147,6 +156,22 @@ export default function DashboardPage() {
               {state!.sensors.map((s) => (
                 <SensorCard key={s.id} sensor={s} />
               ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="card-base" style={{ marginTop: 22 }}>
+          <div className="card-header">
+            <div className="card-title">Limiar intensidade–duração (Caine, 1980)</div>
+            <span className="text-muted" style={{ fontSize: ".76rem" }}>I = 14,82 · D<sup>−0,39</sup></span>
+          </div>
+          <div className="card-body thr-grid">
+            <ThresholdChart sensors={state!.sensors} />
+            <div className="text-muted" style={{ fontSize: ".82rem", lineHeight: 1.6 }}>
+              Cada ponto é uma zona: intensidade atual da chuva × duração do evento. Acima da curva tracejada, a
+              literatura mostra que deslizamentos rasos se tornam prováveis. O risco combina esse limiar com o
+              <strong> fator de segurança</strong> do talude infinito (umidade → poropressão → FS) e com a
+              <strong> aceleração da inclinação</strong>, de onde se estima o tempo até a ruptura.
             </div>
           </div>
         </div>

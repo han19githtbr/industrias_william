@@ -262,3 +262,29 @@ Pronto — o link gerado pela Vercel já serve a landing page, o `/sobre` e o
 
 **Indústrias William** — changing the world for a better future.
 Projeto vencedor do Hackathon Desafio Rocinha 2023.
+
+
+---
+
+## v2 — Fundamentação científica
+
+O motor deixou de usar uma soma ponderada linear e passou a combinar três modelos clássicos
+(`src/lib/science.ts`). **Ao atualizar, clique em "Reiniciar"** (ou apague a coleção `simulation_state`):
+o estado salvo pela v1 não tem os novos campos, e o app o recria sozinho ao detectar isso.
+
+| Camada | Modelo | Papel no risco |
+|---|---|---|
+| Estabilidade | Talude infinito com poropressão: `FS = [c′ + c_s + (γ z cos²β − u) tanφ′] / (γ z sinβ cosβ)`, `u = m γw z cos²β` (Skempton & DeLory, 1957; Iverson, 2000) | 70% — `P(ruptura)` logística centrada em FS = 1,15 |
+| Gatilho | Limiar intensidade–duração `I = 14,82 · D^-0,39` (Caine, 1980; Guzzetti et al., 2008) | 20% — razão `I / limiar` |
+| Movimento | Fluência acelerada `dv/dt = A·v²` (Voight, 1989) e previsão por velocidade inversa (Fukuzono, 1985) | 10% — taxa de inclinação; gera o "ruptura estimada em ~X min" |
+
+- Cada zona tem parâmetros geotécnicos próprios (β, z, c′, φ′) em `src/lib/zones.ts`.
+- Tempo simulado: 1 ciclo (3 s reais) = 5 min simulados. Intensidades dos cenários: leve 5–12 mm/h, forte 24–54 mm/h, tempestade 72–120 mm/h.
+- A umidade do solo (%) é tratada como saturação relativa `m`; a sucção matricial é uma coesão aparente simplificada de até 8 kPa.
+
+**Limitações (honestidade científica):** os parâmetros das zonas são típicos de solos residuais/coluviais, não medidos
+em campo; a hidrologia é simplificada (sem infiltração transiente 1D nem fluxo lateral); os limiares de alerta precisam ser
+calibrados com histórico local e validados com a Defesa Civil antes de qualquer uso operacional. Isto é uma simulação demonstrativa.
+
+**Referências:** Caine (1980) *Geogr. Ann. A* 62; Fukuzono (1985) *Landslides Symp., Tokyo*; Voight (1989) *Rock Mech. Rock Eng.* 22;
+Iverson (2000) *Water Resour. Res.* 36; Guzzetti et al. (2008) *Landslides* 5; Intrieri et al. (2013) *Nat. Hazards Earth Syst. Sci.* 13.

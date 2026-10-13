@@ -20,6 +20,11 @@ export interface SensorZoneDef {
   /** elevation factor 0-1, higher = steeper slope = more vulnerable */
   slope: number;
   households: number;
+  /** parâmetros geotécnicos do talude (modelo de talude infinito) */
+  slopeDeg: number;
+  depth: number;
+  cohesion: number;
+  friction: number;
 }
 
 export interface SensorReading {
@@ -28,6 +33,13 @@ export interface SensorReading {
   rainfallAccum: number; // mm accumulated (rolling window)
   tilt: number; // degrees deviation from baseline
   vibration: number; // mm/s
+  fs: number; // fator de segurança (talude infinito)
+  porePressure: number; // kPa
+  intensity: number; // mm/h
+  rainDurH: number; // duração do evento de chuva (h)
+  thresholdRatio: number; // intensidade / limiar de Caine
+  tiltRate: number; // °/h
+  ttfMin: number | null; // ruptura estimada (min), velocidade inversa
   riskScore: number; // 0-100
   riskLevel: RiskLevel;
 }

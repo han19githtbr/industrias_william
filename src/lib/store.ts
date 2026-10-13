@@ -12,11 +12,13 @@ export async function loadRawSimulation(): Promise<SimulationDoc> {
   if (doc) {
     const { _id, ...rest } = doc;
     void _id;
-    return rest as unknown as SimulationDoc;
+    const sim = rest as unknown as SimulationDoc;
+    // estado salvo por versão anterior (sem campos físicos): recria
+    if (sim.sensors?.[0]?.latest?.fs !== undefined) return sim;
   }
 
   const fresh = createInitialSimulation();
-  await simulation.insertOne({ _id: SIM_ID, ...fresh });
+  await simulation.replaceOne({ _id: SIM_ID }, { _id: SIM_ID, ...fresh }, { upsert: true });
   return fresh;
 }
 
