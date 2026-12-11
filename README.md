@@ -1,290 +1,192 @@
-# Indústrias William — Predição de Deslizamento de Terra
+# Indústrias William — Predição e Alerta de Deslizamento de Terra
 
-Simulação real, dinâmica e interativa do sistema de predição e alerta de
-deslizamento de terra apresentado no pitch da **Indústrias William**, um dos
-seis projetos vencedores do **Hackathon Desafio Rocinha 2023**.
+Sistema web completo e interativo para monitoramento geotécnico, simulação física de encostas, previsão hidrológica de 24 horas, ingestão de telemetria IoT (ESP32-S3) e despacho de alertas multicanal — evoluído a partir do projeto vencedor do **Hackathon Desafio Rocinha 2023**.
 
-O objetivo deste projeto é dar vida à proposta do pitch: uma rede de sensores
-instalados em encostas de risco que alimenta um modelo preditivo, calcula um
-score de risco em tempo real e dispara alertas automáticos (WhatsApp,
-Telegram, SMS e sirene) antes que um deslizamento aconteça — tudo visível em
-um dashboard "debaixo dos panos" para quem quiser entender exatamente como o
-sistema pensa a cada segundo.
-
-> **Importante:** como não há hardware físico instalado, este projeto
-> implementa um **motor de simulação realista** que gera as leituras dos
-> sensores (umidade do solo, chuva acumulada, inclinação e vibração) e as
-> persiste de verdade no MongoDB, avançando sozinho com base no tempo real
-> decorrido — não são números aleatórios soltos na tela, é um pipeline de
-> dados funcionando de ponta a ponta.
+A aplicação combina um motor científico de geotecnia e hidrologia, integração meteorológica ao vivo via **Open-Meteo**, recepção real de pacotes IoT via API REST, persistência híbrida (**MongoDB Atlas** ou armazenamento local/serverless em JSON) e um dashboard operacional em tempo real.
 
 ---
 
-## 1. O que foi implementado
+## 1. Tecnologias Utilizadas
 
-### 1.1 Motor de simulação (o "cérebro" do sistema)
-Arquivo principal: `src/lib/simulation.ts`.
+### Stack principal (conforme `package.json`)
+- **Next.js `16.3.5`** (App Router, Turbopack e API Route Handlers em `src/app/api/*`)
+- **React `19.2.8`** & **React DOM `19.2.8`**
+- **TypeScript `^5`**
+- **MongoDB Driver oficial (`mongodb` `^7.6.0`)** para persistência em banco de dados NoSQL
+- **Recharts `^3.10.1`** para gráficos de tendência (*sparklines* por sensor e gráfico composto de projeção 24h)
+- **Lucide React `^1.47.0`** para iconografia da interface
+- **CSS puro com Custom Properties** (`src/app/globals.css`, baseado no design system de `STYLE.md`, sem Tailwind)
+- **ESLint `^9`** + **`eslint-config-next` `16.3.5`** para análise estática
 
-- 6 zonas de encosta fictícias (`src/lib/zones.ts`), cada uma com um sensor
-  próprio, grau de declividade e número de famílias na área.
-- A cada **ciclo (tick) de ~3 segundos**, cada sensor:
-  - recebe um volume de chuva de acordo com o **cenário climático ativo**
-    (tempo seco, chuva leve, chuva forte ou tempestade extrema);
-  - atualiza **umidade do solo**, **inclinação** e **vibração** com base
-    numa física simplificada (a chuva satura o solo, o solo saturado desliza
-    a inclinação e a inclinação sob tensão gera vibração);
-  - recalcula o **score de risco (0–100)** a partir de uma média ponderada
-    dessas quatro variáveis;
-  - classifica o risco em `baixo`, `moderado`, `alto` ou `crítico`.
-- Quando uma zona sobe para risco **alto** ou **crítico**, o motor gera
-  automaticamente um **alerta** com os canais de disparo apropriados
-  (WhatsApp → Telegram → SMS → sirene, conforme a gravidade) e um número
-  simulado de moradores notificados.
-- Se uma zona permanece em risco **crítico** por tempo suficiente, o sistema
-  **confirma um deslizamento** naquela zona e aciona um alerta de
-  emergência total (todos os canais + Defesa Civil).
-- Quando o risco volta a cair, o sistema também dispara um alerta de
-  **normalização**.
-- Sensores têm ainda **bateria** (que drena mais rápido sob tempestade) e uma
-  pequena chance de **perda de sinal**, para dar realismo de IoT em campo.
-- A simulação é "preguiçosa": ela não roda em um cron/servidor dedicado —
-  toda vez que alguém abre o dashboard (`GET /api/state`), o backend calcula
-  quantos ciclos deveriam ter passado desde a última leitura salva e
-  processa todos eles de uma vez antes de responder. Isso significa que o
-  estado é **persistido de verdade no MongoDB** e evolui mesmo que ninguém
-  esteja olhando.
-
-### 1.2 Persistência (MongoDB)
-Arquivos: `src/lib/mongodb.ts`, `src/lib/store.ts`.
-
-- Uma coleção `simulation_state` guarda um único documento com o estado
-  completo da simulação (todos os sensores, histórico recente de leituras,
-  cenário ativo e contador de ciclos).
-- Uma coleção `alerts` guarda o histórico de todos os alertas já disparados
-  (mais recentes primeiro), usada para alimentar o feed de alertas do
-  dashboard.
-- A conexão usa um *singleton* de cliente MongoDB reaproveitado entre
-  requisições (padrão recomendado para Next.js/serverless).
-
-### 1.3 API (`src/app/api/*`)
-- `GET /api/state` — avança a simulação (se necessário) e retorna o
-  snapshot atual: sensores, alertas recentes e resumo agregado.
-- `POST /api/scenario` — troca o cenário climático ativo (`seco`,
-  `chuva-leve`, `chuva-forte`, `tempestade`).
-- `POST /api/reset` — reinicia a simulação para o estado inicial (todas as
-  zonas em risco baixo) e limpa o histórico de alertas.
-
-### 1.4 Interface (muito visual, conforme pedido)
-- **`/` (landing)** — hero com o pitch resumido e um diagrama de
-  arquitetura em SVG animado (partículas percorrendo o caminho
-  sensores → nuvem → sistema de aviso → central de monitoramento).
-- **`/dashboard` (o coração do projeto)**:
-  - **Gauge de risco agregado** (arco semicircular animado);
-  - **Mapa esquemático da encosta** com pins coloridos por nível de risco
-    (pulsando quando crítico);
-  - **Cards por sensor** com métricas ao vivo (umidade, chuva, inclinação,
-    vibração), barras de progresso e um **sparkline** (gráfico de área) do
-    histórico de risco de cada zona, usando `recharts`;
-  - **Painel de cenário** para o usuário simular chuva leve → tempestade e
-    ver o sistema reagir em tempo real;
-  - **Feed de alertas** ao vivo, com canal de disparo (WhatsApp/Telegram/
-    SMS/sirene) e número de pessoas notificadas;
-  - **Banner global** no topo quando alguma zona atinge risco crítico ou
-    tem um deslizamento confirmado;
-  - Todo o dashboard faz *polling* de `/api/state` a cada 3 segundos
-    (`src/hooks/useSimulation.ts`), então múltiplas pessoas olhando o
-    dashboard ao mesmo tempo veem exatamente o mesmo estado (compartilhado
-    via MongoDB).
-- **`/sobre`** — a proposta completa do pitch original: Desafio, Objetivo,
-  Solução, Protótipo do hardware, Público-alvo, Roadmap e Modelo de
-  negócio, além da equipe.
-
-### 1.5 Estilo visual
-Todo o design segue o design system definido em `STYLE.md` (tema escuro
-"cockpit de dados", gradientes roxo/azul/ciano, cards em vidro fosco,
-tipografia Space Grotesk + Plus Jakarta Sans + JetBrains Mono, badges de
-status semânticas por nível de risco, microanimações de entrada e pulso).
-Todo o CSS é puro, com variáveis (`src/app/globals.css`) — sem Tailwind.
+### Integrações externas e APIs nativas
+- **Open-Meteo Forecast API** (`https://api.open-meteo.com/v1/forecast`): temperatura, umidade relativa, vento, precipitação atual e série horária de 24h por coordenadas de cada região, com cache em memória de 5 minutos e modo de contingência (*fallback* offline).
+- **Telegram Bot API** (`https://api.telegram.org/bot<token>/sendMessage`): envio real de alertas formatados quando configurado via interface ou variáveis de ambiente.
+- **Webhook HTTP (POST JSON)**: integração genérica para disparo real via WhatsApp/automação (ex.: n8n, Make, Zapier ou gateway próprio).
+- **Node.js built-ins**: `crypto` (`randomUUID`), `fs/promises`, `os` e `path` para persistência local de contingência.
+- **Web Audio API** (no cliente): sirene sonora opcional acionável no dashboard.
 
 ---
 
-## 2. Stack técnica
+## 2. O que foi implementado
 
-- **Next.js 16** (App Router, TypeScript, Turbopack)
-- **MongoDB** (driver oficial `mongodb`) para persistência do estado da
-  simulação e do histórico de alertas
-- **Recharts** para os gráficos de tendência de risco
-- **lucide-react** para os ícones
-- CSS puro com custom properties (design system do `STYLE.md`)
-- Pronto para deploy na **Vercel**
+### 2.1 Motor científico e de simulação (`src/lib/science.ts`, `src/lib/simulation.ts`)
+O risco de cada zona é calculado combinando três modelos clássicos da literatura geotécnica/hidrológica:
+
+| Camada | Modelo | Implementação | Peso no Score |
+|---|---|---|---|
+| **Estabilidade** | Talude infinito com poropressão e sucção matricial simplificada (Skempton & DeLory, 1957; Iverson, 2000) | `safetyFactor()` calcula `FS = [c' + c_s + (γ z cos²β − u) tanφ'] / (γ z sinβ cosβ)` e `u = m γw z cos²β`; `failureProbability()` aplica função logística centrada em `FS = 1,15` | **70%** |
+| **Gatilho pluviométrico** | Limiar intensidade–duração de chuva (Caine, 1980) | `caineThreshold()` calcula `I = 14,82 · D^-0,39` e compara com a intensidade atual (`thresholdRatio`) | **20%** |
+| **Movimento / Ruptura** | Fluência acelerada e velocidade inversa (Fukuzono, 1985; Voight, 1989) | `forecastFailure()` faz regressão linear de `1/v × t` para estimar o tempo até ruptura (`ttfMin`, em minutos) quando a taxa de inclinação é significativa (`≥ 0,5°/h`, `R² ≥ 0,8`) | **10%** |
+
+- **Classificação do score (`0–100`)**: `baixo` (`< 30`), `moderado` (`30–54`), `alto` (`55–77`) e `critico` (`≥ 78`).
+- **Avanço baseado em tempo real decorrido**: a cada requisição ao backend (`GET /api/state`), o motor calcula quantos ciclos de `3s` reais (`1 ciclo = 5 min` simulados, `DT_H = 5/60`) se passaram desde `lastTickAt` e processa o histórico de forma contínua (com limite de *catch-up* de até 30 ciclos por chamada).
+- **Cenários climáticos e modo real (`src/lib/zones.ts`)**:
+  - **Modo Simulação**: `seco`, `chuva-leve` (5–12 mm/h), `chuva-forte` (24–54 mm/h) e `tempestade` (72–120 mm/h).
+  - **Modo Clima Real**: acopla a precipitação em tempo real obtida pela Open-Meteo diretamente na evolução hidrológica das zonas.
+- **Confirmação de evento e normalização**: após permanecer 5 ciclos em nível `critico`, o sistema confirma o evento (`evento-confirmado`) e aciona todos os canais + Defesa Civil; quando o risco retorna para `baixo`/`moderado`, emite alerta de normalização.
+- **Projeção preditiva de 24h (`projectZone24h`)**: projeta hora a hora a umidade do solo, o Fator de Segurança (`FS`) e o score de risco com base na previsão horária da Open-Meteo e multiplicadores de estresse (`1× Real`, `2× Chuva`, `4× Temporal`).
+
+### 2.2 Regiões monitoradas e zonas geotécnicas (`src/lib/zones.ts`)
+O sistema suporta 4 regiões pré-configuradas (cada uma com 6 zonas georreferenciadas esquematicamente, parâmetros geotécnicos individuais `β`, `z`, `c'`, `φ'`, tipo de solo, famílias protegidas, limiar histórico de chuva em 24h e 2 pontos de apoio/evacuação):
+- **`rocinha-rj`** — Rocinha · Encosta Sul (Rio de Janeiro/RJ)
+- **`petropolis-rj`** — Alto da Serra · Petrópolis (Petrópolis/RJ)
+- **`vila-sahy-sp`** — Vila Sahy · São Sebastião (São Sebastião/SP)
+- **`morro-cruz-sc`** — Morro da Cruz · Maciço Central (Florianópolis/SC)
+
+Além das zonas padrão, o usuário pode implantar **novas zonas customizadas** diretamente pelo módulo de Estudo de Solo (B2B) (`POST /api/zones`).
+
+### 2.3 Persistência híbrida: MongoDB Atlas + fallback local (`src/lib/mongodb.ts`, `src/lib/localStore.ts`, `src/lib/store.ts`)
+- **Modo MongoDB (`storageMode: "mongodb"`)**: quando `MONGODB_URI` está configurada e o cluster está acessível, utiliza o driver oficial `mongodb` (com singleton de conexão) e mantém 4 coleções:
+  - `simulation_state` — estado atual da simulação, sensores e histórico recente (até 40 leituras por sensor)
+  - `alerts` — histórico de alertas disparados e confirmações de leitura (`acknowledged`)
+  - `subscribers` — moradores/contatos cadastrados para recebimento de avisos
+  - `app_config` — configuração de despacho real (Telegram / Webhook)
+- **Modo Local / Serverless (`storageMode: "local"`)**: quando `MONGODB_URI` não está definida ou falha a conexão, o sistema alterna automaticamente para `localStore.ts`:
+  - Em execução local padrão, persiste em `.data/industrias-william-db.json` (ou no caminho definido por `LOCAL_DB_DIR`);
+  - Em ambientes *serverless* com sistema de arquivos somente leitura (como `/var/task` na Vercel ou AWS Lambda), grava automaticamente em `os.tmpdir()/industrias-william-data/industrias-william-db.json` e mantém sincronização em cache em memória (`memoryDb`) caso o disco esteja indisponível;
+  - Serializa gravações via fila assíncrona resiliente a erros (`writeQueue`).
+
+### 2.4 API REST (`src/app/api/*`)
+| Rota | Métodos | Responsabilidade |
+|---|---|---|
+| `/api/state` | `GET` | Avança a simulação pelo tempo decorrido, busca clima atual (Open-Meteo) e retorna o snapshot completo (`StateResponse`). |
+| `/api/scenario` | `POST` | Altera o cenário climático (`scenario`), alterna entre clima real e simulação (`weatherMode`) ou troca a região ativa (`regionId`). |
+| `/api/reset` | `POST` | Reinicia a simulação da região atual e limpa o histórico de alertas. |
+| `/api/telemetry` | `GET`, `POST` | `GET` retorna exemplo de payload ESP32-S3; `POST` recebe telemetria real de hardware (`sensorId`, `soilMoisture`, `rainfallMm`, `tiltDeg`, `vibrationMmS`, `batteryPct`, `rssiDbm`, `firmwareVersion`), valida `IOT_API_KEY` (se configurada) e recalcula risco e alertas. |
+| `/api/zones` | `POST` | Cria e adiciona uma nova zona monitorada com parâmetros geotécnicos personalizados (B2B). |
+| `/api/subscribers` | `GET`, `POST`, `DELETE` | Lista, cadastra ou remove moradores/assinantes por zona e canal (`whatsapp`, `telegram`, `sms`). |
+| `/api/alerts/ack` | `POST` | Marca um alerta como reconhecido pelo operador (`acknowledgedBy`). |
+| `/api/alerts/config` | `POST` | Salva credenciais/configurações de despacho real (Telegram Bot Token, Chat ID, Webhook URL, ativação e nível mínimo `alto`/`critico`). |
+| `/api/alerts/test` | `POST` | Dispara um alerta de teste no pipeline de notificações e registra o resultado por canal (`enviado`, `simulado` ou `erro`). |
+
+### 2.5 Interface e páginas (`src/app/*`, `src/components/*`, `src/hooks/useSimulation.ts`)
+- **`/` (`src/app/page.tsx`)**: landing page com apresentação da solução, métricas principais, diagrama animado de arquitetura (`ArchitectureDiagram.tsx`), fotos reais do desafio/protótipo/equipe (`public/images/*`) e roadmap do projeto.
+- **`/sobre` (`src/app/sobre/page.tsx`)**: apresentação completa do pitch original do Hackathon Desafio Rocinha 2023 (Desafio, Solução, Hardware, Público-alvo, Roadmap e Modelo de Negócio).
+- **`/dashboard` (`src/app/dashboard/page.tsx`)**: central operacional em tempo real com *polling* a cada 3 segundos (`useSimulation.ts`), indicador de armazenamento ativo (`MongoDB Atlas` ou `Persistência Local`), controle de sirene sonora no navegador, `GlobalBanner` de emergência e 4 abas:
+  1. **Monitoramento ao vivo**: cards de resumo, medidor semicircular (`RiskGauge.tsx`), controles de região/clima/cenário (`ScenarioControls.tsx`), mapa topográfico SVG interativo com rotas e pontos de apoio (`TerrainMap.tsx`), inspetor de zona (`ZoneInspector.tsx`) com perfil geotécnico em corte transversal (`SlopeCrossSection.tsx`), grid de sensores (`SensorCard.tsx` + `SensorSparkline.tsx`), diagrama de pipeline e feed de alertas com reconhecimento (`AlertFeed.tsx`).
+  2. **Previsão 24h & Hidrologia**: painel `Forecast24hPanel.tsx` com gráfico `ComposedChart` (`recharts`) de chuva × score de risco para 24h, simulação de multiplicadores de chuva e gráfico log-log do limiar de Caine (`ThresholdChart.tsx`).
+  3. **Estudo de Solo (B2B)**: laboratório interativo (`SoilStudyLab.tsx`) com *presets* de solo, sliders de declividade/profundidade/coesão/atrito/saturação/chuva, cálculo instantâneo de `FS`, poropressão e probabilidade de ruptura, visualização em corte (`SlopeCrossSection.tsx`), parecer técnico automático, exportação de CSV, impressão de laudo e implantação direta da zona no monitoramento ao vivo.
+  4. **Hardware ESP32 & Avisos**: painel `HardwareAndAlertsPanel.tsx` para envio de pacote IoT simulado para `/api/telemetry`, visualização do contrato JSON do ESP32-S3, configuração de despacho real via Telegram/Webhook, disparo de alerta de teste e cadastro comunitário de moradores.
 
 ---
 
-## 3. Estrutura de pastas
+## 3. Estrutura de Pastas
 
-```
+```text
+public/
+  images/                       # Imagens do protótipo ESP32, desafio e equipe
 src/
   app/
-    layout.tsx            # layout raiz (header + footer)
-    globals.css            # design system completo (tokens + componentes)
-    page.tsx                # landing page
-    sobre/page.tsx          # pitch completo
-    dashboard/page.tsx       # dashboard em tempo real (client component)
+    layout.tsx                  # Layout raiz (Header + Footer + metadados)
+    globals.css                 # Design system completo (tokens, tema escuro, layout responsivo)
+    page.tsx                    # Landing page (/)
+    sobre/page.tsx              # Pitch completo (/sobre)
+    dashboard/page.tsx          # Central de monitoramento em tempo real (/dashboard)
     api/
-      state/route.ts        # GET — snapshot atual da simulação
-      scenario/route.ts      # POST — troca o cenário climático
-      reset/route.ts          # POST — reinicia a simulação
-  components/                # UI: cards de sensor, mapa, gauge, feed, etc.
-  hooks/useSimulation.ts     # polling do estado + ações (scenario/reset)
+      state/route.ts            # GET  - estado atual e avanço da simulação
+      scenario/route.ts         # POST - troca de cenário, modo climático ou região
+      reset/route.ts            # POST - reinicialização da simulação
+      telemetry/route.ts        # GET/POST - ingestão IoT ESP32-S3
+      zones/route.ts            # POST - criação de zona monitorada customizada
+      subscribers/route.ts      # GET/POST/DELETE - gestão de moradores inscritos
+      alerts/ack/route.ts       # POST - reconhecimento de alerta pelo operador
+      alerts/config/route.ts    # POST - configuração de despacho real (Telegram/Webhook)
+      alerts/test/route.ts      # POST - envio de alerta de teste
+  components/                   # Componentes de UI, gráficos SVG/Recharts e painéis
+  hooks/
+    useSimulation.ts            # Hook de polling (/api/state) e mutações da central
   lib/
-    types.ts                 # tipos compartilhados
-    zones.ts                 # definição das 6 zonas e dos cenários climáticos
-    simulation.ts             # motor de simulação (física + risco + alertas)
-    store.ts                  # camada de persistência (lê/grava no Mongo)
-    mongodb.ts                 # conexão singleton com o MongoDB
+    types.ts                    # Tipagens TypeScript compartilhadas
+    zones.ts                    # 4 regiões, 24 zonas padrão, pontos de apoio e 4 cenários
+    science.ts                  # Modelos físicos (talude infinito, Caine, velocidade inversa, 24h)
+    simulation.ts               # Motor de simulação e ingestão de telemetria de hardware
+    weather.ts                  # Cliente Open-Meteo com cache e fallback offline
+    alerts.ts                   # Despacho de alertas (Telegram Bot API, Webhook HTTP e simulado)
+    mongodb.ts                  # Conexão singleton e coleções MongoDB
+    localStore.ts               # Persistência local/serverless (.data ou os.tmpdir) + fallback em memória
+    store.ts                    # Camada unificada de persistência e regras de negócio
 ```
 
 ---
 
-## 4. Rodando o projeto localmente
+## 4. Executando Localmente
 
 ### 4.1 Pré-requisitos
-- Node.js 18.18+ (recomendado 20+)
-- Uma conta gratuita no [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register)
+- **Node.js 20+** (compatível com Next.js 16)
+- **Opcional:** conta gratuita no [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) (sem `MONGODB_URI`, o projeto funciona normalmente usando `localStore.ts` em `.data/industrias-william-db.json`).
 
-### 4.2 Configurando o MongoDB Atlas (passo a passo)
-
-1. **Crie uma conta / faça login** em
-   [cloud.mongodb.com](https://cloud.mongodb.com).
-2. **Crie um projeto** (ex.: "Industrias William") se ainda não tiver um.
-3. **Crie um cluster gratuito**:
-   - Clique em **"Build a Database"**.
-   - Escolha o plano **M0 (Free)**.
-   - Escolha o provedor/região mais próxima de você (ex.: AWS / São Paulo).
-   - Dê um nome ao cluster (ex.: `industrias-william`) e clique em
-     **"Create"**.
-4. **Crie um usuário de banco de dados**:
-   - Em **"Security" → "Database Access"**, clique em **"Add New Database
-     User"**.
-   - Escolha autenticação por usuário/senha, defina um usuário (ex.:
-     `iw_app`) e uma senha forte — **anote a senha**, ela vai para a
-     connection string.
-   - Em "Database User Privileges", selecione **"Read and write to any
-     database"** (suficiente para este projeto).
-5. **Libere o acesso de rede**:
-   - Em **"Security" → "Network Access"**, clique em **"Add IP Address"**.
-   - Para desenvolvimento local, você pode usar seu IP atual.
-   - Para o deploy na Vercel funcionar (IPs dinâmicos das funções
-     serverless), adicione **`0.0.0.0/0`** ("Allow access from anywhere").
-     > Isso é aceitável para este projeto de demonstração; em produção
-     > real, prefira Private Endpoints/VPC Peering.
-6. **Pegue a connection string**:
-   - Vá em **"Database"** → clique em **"Connect"** no seu cluster.
-   - Escolha **"Drivers"** → **Node.js**.
-   - Copie a string, algo como:
-     ```
-     mongodb+srv://iw_app:<password>@industrias-william.xxxxx.mongodb.net/?retryWrites=true&w=majority
-     ```
-   - Substitua `<password>` pela senha criada no passo 4.
-
-### 4.3 Configurando as variáveis de ambiente
-
-Copie o arquivo de exemplo e preencha com os seus dados:
-
-```bash
-cp .env.example .env.local
-```
+### 4.2 Variáveis de ambiente (`.env.local`)
+Todas as variáveis abaixo são opcionais para execução local com fallback local:
 
 ```dotenv
-# .env.local
-MONGODB_URI="mongodb+srv://iw_app:SUASENHA@industrias-william.xxxxx.mongodb.net/?retryWrites=true&w=majority"
+# Persistência (opcional: sem ela, usa .data/industrias-william-db.json localmente)
+MONGODB_URI="mongodb+srv://USUARIO:SENHA@cluster.xxxxx.mongodb.net/?retryWrites=true&w=majority"
 MONGODB_DB="industrias_william"
+
+# Diretório customizado para o JSON local (opcional)
+LOCAL_DB_DIR=""
+
+# Autenticação opcional para o endpoint POST /api/telemetry (ESP32-S3)
+IOT_API_KEY="sua-chave-iot"
+
+# Despacho real de alertas (opcional — também configurável pela aba "Hardware ESP32 & Avisos")
+TELEGRAM_BOT_TOKEN=""
+TELEGRAM_CHAT_ID=""
+ALERT_WEBHOOK_URL=""
 ```
 
-> Não é necessário criar a base de dados ou as coleções manualmente — o
-> próprio backend as cria automaticamente no primeiro acesso ao dashboard
-> (`GET /api/state`).
-
-### 4.4 Instalando e rodando
+### 4.3 Instalação e scripts disponíveis
 
 ```bash
 npm install
 npm run dev
 ```
 
-Acesse **http://localhost:3000**. Vá até **/dashboard** — na primeira
-chamada, o backend vai criar o documento inicial da simulação no MongoDB
-(todas as zonas em risco baixo) e a partir daí o dashboard começa a
-atualizar sozinho a cada 3 segundos.
-
-Experimente trocar o cenário para **"Tempestade extrema"** no painel
-lateral e observe: em poucos ciclos, os cards dos sensores mudam de cor, o
-mapa começa a pulsar em vermelho e o feed de alertas se enche de
-notificações — exatamente o comportamento descrito no pitch original.
+Scripts definidos em `package.json`:
+- `npm run dev` — inicia o servidor de desenvolvimento (`next dev`) em `http://localhost:3000`
+- `npm run build` — gera o build de produção (`next build`)
+- `npm run start` — executa o build de produção (`next start`)
+- `npm run lint` — executa a verificação ESLint (`eslint`)
 
 ---
 
 ## 5. Deploy na Vercel
 
-1. Suba o projeto para um repositório no GitHub/GitLab/Bitbucket.
-2. Em [vercel.com](https://vercel.com), clique em **"Add New… → Project"**
-   e importe o repositório.
-3. Na tela de configuração do projeto, abra **"Environment Variables"** e
-   adicione:
-   - `MONGODB_URI` → a connection string do seu cluster Atlas
-   - `MONGODB_DB` → `industrias_william` (ou o nome que preferir)
-4. Clique em **"Deploy"**. O framework é detectado automaticamente como
-   Next.js, nenhuma configuração de build adicional é necessária.
-5. Depois do primeiro deploy, confirme que o **Network Access** do Atlas
-   inclui `0.0.0.0/0` (passo 4.2.5) para que as funções serverless da
-   Vercel consigam se conectar ao cluster.
-
-Pronto — o link gerado pela Vercel já serve a landing page, o `/sobre` e o
-`/dashboard` funcionando com o MongoDB em produção.
+1. Importe o repositório na [Vercel](https://vercel.com) (o framework Next.js é detectado automaticamente).
+2. **(Recomendado para produção)** Em **Environment Variables**, configure `MONGODB_URI` e `MONGODB_DB`, e libere `0.0.0.0/0` em **Network Access** no MongoDB Atlas para permitir conexões das funções serverless.
+   - Caso `MONGODB_URI` não seja configurada, a aplicação continuará funcionando utilizando `/tmp/industrias-william-data/industrias-william-db.json` (via `os.tmpdir()`), porém os dados serão efêmeros entre *cold starts* e não compartilhados entre múltiplas instâncias serverless.
+3. Opcionalmente, adicione `IOT_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` e `ALERT_WEBHOOK_URL`.
+4. Faça o deploy.
 
 ---
 
-## 6. Limitações conhecidas / próximos passos
+## 6. Escopo e Limitações Científicas
 
-- Este projeto **simula** as leituras de sensores; não há integração com
-  hardware físico (isso ficaria a cargo do firmware do protótipo ESP32
-  apresentado no pitch).
-- O disparo dos alertas por WhatsApp/Telegram/SMS é **visual/simulado**
-  (não envia mensagens reais) — a ideia é demonstrar o fluxo de decisão do
-  sistema, não integrar APIs de terceiros nesta etapa.
-- O "mapa" é esquemático (curvas de nível ilustrativas), não usa
-  coordenadas GPS reais, já que as zonas são fictícias.
-- Próximos passos naturais: integrar hardware real via MQTT/HTTP,
-  conectar a uma API meteorológica real (ex. INMET/OpenWeather) e plugar
-  provedores reais de WhatsApp Business API/Telegram Bot API/SMS.
+- Os parâmetros geotécnicos das zonas pré-cadastradas são representativos de solos residuais/coluviais para fins de demonstração e não substituem ensaios de campo ou laudos geotécnicos locais.
+- A hidrologia utiliza acoplamento simplificado de drenagem/saturação e sucção matricial aparente, sem modelagem transiente 1D/2D de fluxo subterrâneo.
+- Antes de qualquer uso operacional em campo, os limiares de chuva e de Fator de Segurança devem ser calibrados com histórico local e validados junto à Defesa Civil.
 
 ---
 
-**Indústrias William** — changing the world for a better future.
+**Indústrias William** — *changing the world for a better future.*  
 Projeto vencedor do Hackathon Desafio Rocinha 2023.
-
-
----
-
-## v2 — Fundamentação científica
-
-O motor deixou de usar uma soma ponderada linear e passou a combinar três modelos clássicos
-(`src/lib/science.ts`). **Ao atualizar, clique em "Reiniciar"** (ou apague a coleção `simulation_state`):
-o estado salvo pela v1 não tem os novos campos, e o app o recria sozinho ao detectar isso.
-
-| Camada | Modelo | Papel no risco |
-|---|---|---|
-| Estabilidade | Talude infinito com poropressão: `FS = [c′ + c_s + (γ z cos²β − u) tanφ′] / (γ z sinβ cosβ)`, `u = m γw z cos²β` (Skempton & DeLory, 1957; Iverson, 2000) | 70% — `P(ruptura)` logística centrada em FS = 1,15 |
-| Gatilho | Limiar intensidade–duração `I = 14,82 · D^-0,39` (Caine, 1980; Guzzetti et al., 2008) | 20% — razão `I / limiar` |
-| Movimento | Fluência acelerada `dv/dt = A·v²` (Voight, 1989) e previsão por velocidade inversa (Fukuzono, 1985) | 10% — taxa de inclinação; gera o "ruptura estimada em ~X min" |
-
-- Cada zona tem parâmetros geotécnicos próprios (β, z, c′, φ′) em `src/lib/zones.ts`.
-- Tempo simulado: 1 ciclo (3 s reais) = 5 min simulados. Intensidades dos cenários: leve 5–12 mm/h, forte 24–54 mm/h, tempestade 72–120 mm/h.
-- A umidade do solo (%) é tratada como saturação relativa `m`; a sucção matricial é uma coesão aparente simplificada de até 8 kPa.
-
-**Limitações (honestidade científica):** os parâmetros das zonas são típicos de solos residuais/coluviais, não medidos
-em campo; a hidrologia é simplificada (sem infiltração transiente 1D nem fluxo lateral); os limiares de alerta precisam ser
-calibrados com histórico local e validados com a Defesa Civil antes de qualquer uso operacional. Isto é uma simulação demonstrativa.
-
-**Referências:** Caine (1980) *Geogr. Ann. A* 62; Fukuzono (1985) *Landslides Symp., Tokyo*; Voight (1989) *Rock Mech. Rock Eng.* 22;
-Iverson (2000) *Water Resour. Res.* 36; Guzzetti et al. (2008) *Landslides* 5; Intrieri et al. (2013) *Nat. Hazards Earth Syst. Sci.* 13.
