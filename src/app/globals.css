@@ -1039,7 +1039,38 @@ code, .mono { font-family: 'JetBrains Mono', monospace; }
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--bg-input);
-  padding: 10px;
+  padding: 12px 14px 10px;
+}
+
+.cross-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.cross-section-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+  font: 500 0.78rem/1.35 'JetBrains Mono', monospace;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.cross-section-sat {
+  color: #38bdf8;
+  font-size: 0.74rem;
+}
+
+.cross-section-fs {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font: 700 0.85rem/1.35 'JetBrains Mono', monospace;
 }
 
 .cross-section-svg {

@@ -17,11 +17,11 @@ export default function SlopeCrossSection({
   const rad = (angle * Math.PI) / 180;
   const sat = Math.max(0, Math.min(100, saturationPct));
 
-  // Coordenadas da seção transversal no viewBox 360x200
-  const x0 = 40;
-  const y0 = 158;
-  const run = 250;
-  const rise = Math.min(118, Math.tan(rad) * run * 0.68);
+  // Coordenadas da seção transversal no viewBox 360x170
+  const x0 = 32;
+  const y0 = 142;
+  const run = 296;
+  const rise = Math.min(78, Math.tan(rad) * run * 0.45);
   const x1 = x0 + run;
   const y1 = y0 - rise;
 
@@ -38,7 +38,19 @@ export default function SlopeCrossSection({
 
   return (
     <div className="cross-section-wrap">
-      <svg viewBox="0 0 360 195" className="cross-section-svg" role="img" aria-label="Perfil geotécnico do talude">
+      <div className="cross-section-header">
+        <div className="cross-section-meta">
+          <span>
+            {zoneName ? `${zoneName} · ` : ""}β = {slopeDeg.toFixed(0)}° · z = {depth.toFixed(1)} m
+          </span>
+          <span className="cross-section-sat">saturação (m): {sat.toFixed(0)}%</span>
+        </div>
+        <span className="cross-section-fs" style={{ color: statusColor }}>
+          FS = {fs.toFixed(2)}
+        </span>
+      </div>
+
+      <svg viewBox="0 0 360 170" className="cross-section-svg" role="img" aria-label="Perfil geotécnico do talude">
         <defs>
           <linearGradient id="bedrockGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="rgba(100,116,139,0.28)" />
@@ -56,7 +68,7 @@ export default function SlopeCrossSection({
 
         {/* Subleito rochoso */}
         <polygon
-          points={`${x0},${y0} ${x1},${y1} ${x1},182 ${x0},182`}
+          points={`${x0},${y0} ${x1},${y1} ${x1},166 ${x0},166`}
           fill="url(#bedrockGrad)"
           stroke="rgba(148,163,184,0.25)"
           strokeWidth="1"
@@ -106,17 +118,8 @@ export default function SlopeCrossSection({
           <polygon points="-24,0 -15,-4.5 -15,4.5" fill={statusColor} />
         </g>
 
-        {/* Rótulos técnicos */}
-        <text x="16" y="22" className="thr-tick" style={{ fontSize: 10 }}>
-          {zoneName ? `${zoneName} · ` : ""}β = {slopeDeg.toFixed(0)}° · z = {depth.toFixed(1)} m
-        </text>
-        <text x="16" y="36" className="thr-tick" style={{ fill: "#38bdf8", fontSize: 9.5 }}>
-          saturação (m): {sat.toFixed(0)}%
-        </text>
-        <text x="344" y="22" textAnchor="end" className="thr-tick" style={{ fill: statusColor, fontSize: 11, fontWeight: 700 }}>
-          FS = {fs.toFixed(2)}
-        </text>
-        <text x={x0 + 8} y="174" className="thr-tick" style={{ fontSize: 8.5 }}>
+        {/* Rótulo de base */}
+        <text x={x0 + 8} y="158" className="thr-tick" style={{ fontSize: 8.5 }}>
           rocha matriz (plano de ruptura tracejado)
         </text>
       </svg>
