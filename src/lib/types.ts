@@ -1,4 +1,6 @@
 export type ScenarioId = "seco" | "chuva-leve" | "chuva-forte" | "tempestade";
+export type WeatherMode = "real" | "simulacao";
+export type RegionId = "rocinha-rj" | "petropolis-rj" | "vila-sahy-sp" | "morro-cruz-sc";
 
 export interface ScenarioDef {
   id: ScenarioId;
@@ -9,6 +11,15 @@ export interface ScenarioDef {
 }
 
 export type RiskLevel = "baixo" | "moderado" | "alto" | "critico";
+
+export interface SafePoint {
+  id: string;
+  name: string;
+  address: string;
+  x: number;
+  y: number;
+  capacity: number;
+}
 
 export interface SensorZoneDef {
   id: string;
@@ -25,6 +36,22 @@ export interface SensorZoneDef {
   depth: number;
   cohesion: number;
   friction: number;
+  soilType: string;
+  evacuationPoint: string;
+}
+
+export interface RegionDef {
+  id: RegionId;
+  name: string;
+  city: string;
+  state: string;
+  lat: number;
+  lon: number;
+  elevationRange: string;
+  historicalContext: string;
+  historicalCriticalRain24hMm: number;
+  safePoints: SafePoint[];
+  zones: SensorZoneDef[];
 }
 
 export interface SensorReading {
@@ -47,6 +74,10 @@ export interface SensorReading {
 export interface SensorState extends SensorZoneDef {
   battery: number; // %
   online: boolean;
+  source: "simulado" | "hardware";
+  lastHardwareAt: string | null;
+  rssiDbm: number;
+  firmwareVersion: string;
   latest: SensorReading;
   history: SensorReading[]; // recent readings for sparkline charts (bounded)
   eventConfirmed: boolean; // a landslide was "confirmed" at this zone
@@ -55,7 +86,14 @@ export interface SensorState extends SensorZoneDef {
 
 export type AlertChannel = "whatsapp" | "telegram" | "sms" | "sirene";
 
+export interface DispatchResult {
+  channel: AlertChannel;
+  status: "enviado" | "simulado" | "erro";
+  detail?: string;
+}
+
 export interface AlertDoc {
+  id: string;
   _id?: string;
   sensorId: string;
   zoneName: string;
@@ -66,25 +104,96 @@ export interface AlertDoc {
   channels: AlertChannel[];
   recipients: number;
   kind: "alerta" | "evento-confirmado" | "normalizacao";
+  acknowledged?: boolean;
+  acknowledgedAt?: string;
+  acknowledgedBy?: string;
+  dispatchStatus?: DispatchResult[];
+}
+
+export interface WeatherHourPoint {
+  time: string;
+  precipitationMmH: number;
+  precipProbPct: number;
+}
+
+export interface WeatherSnapshot {
+  regionId: RegionId;
+  fetchedAt: string;
+  source: "open-meteo" | "fallback";
+  current: {
+    temperatureC: number;
+    humidityPct: number;
+    precipitationMmH: number;
+    windKmh: number;
+    weatherCode: number;
+    weatherLabel: string;
+  };
+  hourly24h: WeatherHourPoint[];
+}
+
+export interface AlertConfigPublic {
+  telegramConfigured: boolean;
+  telegramChatIdMasked: string;
+  webhookConfigured: boolean;
+  webhookHost: string;
+  enableRealDispatch: boolean;
+  minLevelForDispatch: "alto" | "critico";
+}
+
+export interface AlertConfigDoc {
+  telegramBotToken?: string;
+  telegramChatId?: string;
+  webhookUrl?: string;
+  enableRealDispatch: boolean;
+  minLevelForDispatch: "alto" | "critico";
+}
+
+export interface SubscriberDoc {
+  id: string;
+  name: string;
+  zoneId: string;
+  zoneName: string;
+  channel: "whatsapp" | "telegram" | "sms";
+  contact: string;
+  householdSize: number;
+  createdAt: string;
 }
 
 export interface SimulationDoc {
   _id?: string;
   tickCount: number;
+  regionId: RegionId;
+  weatherMode: WeatherMode;
   scenario: ScenarioId;
   lastTickAt: string; // ISO
   createdAt: string;
   sensors: SensorState[];
 }
 
+export interface ForecastZonePoint {
+  hourOffset: number;
+  time: string;
+  precipitationMmH: number;
+  riskScore: number;
+  fs: number;
+  soilMoisture: number;
+}
+
 export interface StateResponse {
+  storageMode: "mongodb" | "local";
   simulation: {
     tickCount: number;
+    regionId: RegionId;
+    weatherMode: WeatherMode;
     scenario: ScenarioId;
     lastTickAt: string;
   };
+  region: Omit<RegionDef, "zones">;
+  weather: WeatherSnapshot;
   sensors: SensorState[];
   alerts: AlertDoc[];
+  subscribersCount: number;
+  alertConfig: AlertConfigPublic;
   summary: {
     total: number;
     baixo: number;
@@ -92,5 +201,6 @@ export interface StateResponse {
     alto: number;
     critico: number;
     eventosConfirmados: number;
+    hardwareOnline: number;
   };
 }

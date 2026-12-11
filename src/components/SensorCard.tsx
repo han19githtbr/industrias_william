@@ -1,9 +1,10 @@
 "use client";
 
-import { Droplets, CloudRain, Compass, Activity, BatteryMedium, WifiOff, Users } from "lucide-react";
+import { Droplets, CloudRain, Compass, Activity, BatteryMedium, WifiOff, Users, Cpu } from "lucide-react";
 import { SensorState } from "@/lib/types";
 import SensorSparkline from "./SensorSparkline";
 import RiskBadge from "./RiskBadge";
+import AnimatedNumber from "./AnimatedNumber";
 
 function Meter({ pct, level }: { pct: number; level: string }) {
   return (
@@ -13,15 +14,43 @@ function Meter({ pct, level }: { pct: number; level: string }) {
   );
 }
 
-export default function SensorCard({ sensor }: { sensor: SensorState }) {
+export default function SensorCard({
+  sensor,
+  selected,
+  onSelect,
+}: {
+  sensor: SensorState;
+  selected?: boolean;
+  onSelect?: (sensorId: string) => void;
+}) {
   const r = sensor.latest;
   const level = r.riskLevel;
 
   return (
-    <div id={`sensor-${sensor.id}`} className={`sensor-card ${level} ${!sensor.online ? "offline" : ""}`}>
+    <div
+      id={`sensor-${sensor.id}`}
+      onClick={() => onSelect?.(sensor.id)}
+      role={onSelect ? "button" : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (onSelect && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelect(sensor.id);
+        }
+      }}
+      className={`sensor-card ${level} ${!sensor.online ? "offline" : ""} ${selected ? "selected" : ""}`}
+      style={{ cursor: onSelect ? "pointer" : undefined }}
+    >
       <div className="sensor-card-top">
         <div>
-          <div className="sensor-card-name">{sensor.name}</div>
+          <div className="sensor-card-name" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            {sensor.name}
+            {sensor.source === "hardware" && (
+              <span className="badge badge-success" style={{ padding: "2px 7px", fontSize: ".64rem" }}>
+                <Cpu size={10} /> ESP32
+              </span>
+            )}
+          </div>
           <div className="sensor-card-desc">{sensor.description}</div>
         </div>
         {sensor.online ? (
@@ -36,34 +65,34 @@ export default function SensorCard({ sensor }: { sensor: SensorState }) {
       <div className="metric-row">
         <div className="metric">
           <div className="metric-label"><Droplets size={12} /> umidade do solo</div>
-          <div className="metric-value">{r.soilMoisture.toFixed(0)}%</div>
+          <div className="metric-value"><AnimatedNumber value={r.soilMoisture} decimals={0} />%</div>
           <Meter pct={r.soilMoisture} level={level} />
         </div>
         <div className="metric">
           <div className="metric-label"><CloudRain size={12} /> chuva acumulada</div>
-          <div className="metric-value">{r.rainfallAccum.toFixed(0)}mm</div>
+          <div className="metric-value"><AnimatedNumber value={r.rainfallAccum} decimals={0} />mm</div>
           <Meter pct={(r.rainfallAccum / 120) * 100} level={level} />
         </div>
         <div className="metric">
           <div className="metric-label"><Compass size={12} /> inclinação</div>
-          <div className="metric-value">{r.tilt.toFixed(2)}°</div>
+          <div className="metric-value"><AnimatedNumber value={r.tilt} decimals={2} />°</div>
           <Meter pct={(r.tilt / 7) * 100} level={level} />
         </div>
         <div className="metric">
           <div className="metric-label"><Activity size={12} /> vibração</div>
-          <div className="metric-value">{r.vibration.toFixed(2)}mm/s</div>
+          <div className="metric-value"><AnimatedNumber value={r.vibration} decimals={2} />mm/s</div>
           <Meter pct={(r.vibration / 6) * 100} level={level} />
         </div>
       </div>
 
       <div className="phys-strip">
-        <div><span>fator de segurança</span><b className={r.fs < 1 ? "fs-fail" : r.fs < 1.3 ? "fs-warn" : "fs-ok"}>{r.fs.toFixed(2)}</b></div>
-        <div><span>poropressão</span><b>{r.porePressure.toFixed(1)} kPa</b></div>
-        <div><span>chuva ÷ limiar</span><b className={r.thresholdRatio > 1 ? "fs-fail" : ""}>{r.thresholdRatio.toFixed(2)}×</b></div>
-        <div><span>taxa de inclinação</span><b>{r.tiltRate.toFixed(2)}°/h</b></div>
+        <div><span>fator seg.</span><b className={r.fs < 1 ? "fs-fail" : r.fs < 1.3 ? "fs-warn" : "fs-ok"}><AnimatedNumber value={r.fs} decimals={2} /></b></div>
+        <div><span>poropressão</span><b><AnimatedNumber value={r.porePressure} decimals={1} /> kPa</b></div>
+        <div><span>chuva ÷ limiar</span><b className={r.thresholdRatio > 1 ? "fs-fail" : ""}><AnimatedNumber value={r.thresholdRatio} decimals={2} />×</b></div>
+        <div><span>taxa incl.</span><b><AnimatedNumber value={r.tiltRate} decimals={2} />°/h</b></div>
       </div>
       <div className="phys-params">
-        β {sensor.slopeDeg}° · z {sensor.depth.toFixed(1)} m · c′ {sensor.cohesion} kPa · φ′ {sensor.friction}°
+        β {sensor.slopeDeg}° · z {sensor.depth.toFixed(1)} m · c′ {sensor.cohesion} kPa · φ′ {sensor.friction}° · {sensor.rssiDbm} dBm
       </div>
       {r.ttfMin != null && (
         <div className="badge badge-danger" style={{ justifyContent: "center" }}>
@@ -76,7 +105,9 @@ export default function SensorCard({ sensor }: { sensor: SensorState }) {
       <div className="risk-strip">
         <div>
           <div className="metric-label">score de risco</div>
-          <div className={`risk-score-big risk-${level}`}>{r.riskScore}</div>
+          <div className={`risk-score-big risk-${level}`}>
+            <AnimatedNumber value={r.riskScore} decimals={0} />
+          </div>
         </div>
         <div style={{ textAlign: "right" }}>
           <div className="metric-label" style={{ justifyContent: "flex-end" }}>
